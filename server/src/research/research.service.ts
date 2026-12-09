@@ -99,6 +99,7 @@ export class ResearchService {
       const result = await this.analyzer.analyze({
         ticker: run.ticker,
         horizonDays: run.horizonDays,
+        benchmarkSymbol: run.benchmarkSymbol,
         evidence: run.evidence,
         referencePrice,
         benchmarkSymbol: run.benchmarkSymbol,
