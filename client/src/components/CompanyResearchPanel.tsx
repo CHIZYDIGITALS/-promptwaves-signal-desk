@@ -8,15 +8,24 @@ import {
   ShieldOff,
   FileText,
 } from "lucide-react";
-import type { DeskFeedItem, GroundedClaim } from "../../../shared/types/research";
-import type { DrawerCitationContext } from "./SourceCitationDrawer";
+import type { FeedItemView as FeedItem, GroundedClaimView as GroundedClaim } from "../types/research-view";
+import type { DrawerCitationContext } from "../types/research-view";
+import type { MarketQuote } from "../../../shared/types/research";
+import type { AnalysisResult, Forecast } from "../../../shared/types/ai";
 
 interface CompanyResearchPanelProps {
   companies: readonly { ticker: string; companyLabel: string; sector: string }[];
   selectedTicker: string;
   onSelectTicker: (ticker: string) => void;
   claims: GroundedClaim[];
-  feedItems: DeskFeedItem[];
+  feedItems: FeedItem[];
+  quote: MarketQuote | null;
+  quoteLoading: boolean;
+  forecast?: Forecast;
+  analysis?: AnalysisResult;
+  researchStatus: string;
+  researchError?: string;
+  onRunAnalysis: () => void;
   onOpenCitation: (citation: DrawerCitationContext) => void;
 }
 
@@ -26,6 +35,13 @@ export const CompanyResearchPanel: React.FC<CompanyResearchPanelProps> = ({
   onSelectTicker,
   claims,
   feedItems,
+  quote,
+  quoteLoading,
+  forecast,
+  analysis,
+  researchStatus,
+  researchError,
+  onRunAnalysis,
   onOpenCitation,
 }) => {
   const activeCompany =
@@ -51,10 +67,10 @@ export const CompanyResearchPanel: React.FC<CompanyResearchPanelProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-sky-400">
-                Anonymised Entity Dossier
+                Company Research
               </span>
               <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-300">
-                NO EXTERNAL IDENTIFIERS
+                Live NSE data
               </span>
             </div>
             <h2 className="text-lg font-bold text-white">
@@ -86,6 +102,74 @@ export const CompanyResearchPanel: React.FC<CompanyResearchPanelProps> = ({
           })}
         </div>
       </div>
+
+      <div className="grid gap-4 rounded-xl border border-slate-800 bg-slate-900/70 p-4 sm:grid-cols-[1fr_auto] sm:items-center">
+        <div>
+          {quoteLoading ? (
+            <p className="text-sm text-slate-400">Loading live quote…</p>
+          ) : quote ? (
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="text-2xl font-bold text-white">₹{quote.price.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span>
+              <span className={quote.change >= 0 ? "text-sm text-emerald-300" : "text-sm text-rose-300"}>
+                {quote.change >= 0 ? "+" : ""}{quote.change.toFixed(2)} ({quote.changePercent.toFixed(2)}%)
+              </span>
+              <span className="text-xs text-slate-500">{quote.exchange} · {new Date(quote.marketTime).toLocaleString()}</span>
+            </div>
+          ) : (
+            <p className="text-sm text-slate-400">Live quote unavailable.</p>
+          )}
+          {forecast && (
+            <p className="mt-2 text-sm text-slate-300">
+              Forecast: <strong>{forecast.direction.replace("_", " ")}</strong> · {(forecast.probability * 100).toFixed(0)}% · {forecast.horizonDays} days
+            </p>
+          )}
+          {researchError && <p role="alert" className="mt-2 text-sm text-rose-300">{researchError}</p>}
+          {researchStatus && <p role="status" className="mt-1 text-xs text-slate-400">Research status: {researchStatus}</p>}
+        </div>
+        <button type="button" onClick={onRunAnalysis} disabled={researchStatus === "queued" || researchStatus === "running"} className="rounded-lg bg-sky-500 px-4 py-2.5 text-sm font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-50">
+          {researchStatus === "queued" || researchStatus === "running" ? "Researching…" : "Run research"}
+        </button>
+      </div>
+
+      {analysis && (
+        <section aria-label="Agent debate and manipulation checks" className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+          <div>
+            <h3 className="text-sm font-semibold text-white">Agent debate</h3>
+            <p className="mt-1 text-xs text-slate-400">Bull, Bear and Risk positions returned for this research run.</p>
+          </div>
+          <div className="grid gap-3 md:grid-cols-3">
+            {analysis.views.map((view) => (
+              <article key={view.role} className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="font-semibold capitalize text-white">{view.role}</h4>
+                  <span className="text-xs text-slate-400">{(view.confidence * 100).toFixed(0)}% confidence</span>
+                </div>
+                <p className="mt-1 text-xs capitalize text-sky-300">{view.stance}</p>
+                <ul className="mt-3 list-disc space-y-1 pl-4 text-xs text-slate-300">
+                  {view.keyRisks.map((risk, index) => <li key={`${view.role}-risk-${index}`}>{risk}</li>)}
+                </ul>
+              </article>
+            ))}
+          </div>
+          {analysis.rebuttals.some((round) => round.rebuttals.length > 0) && (
+            <div className="space-y-2">
+              <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-400">Rebuttals</h4>
+              {analysis.rebuttals.flatMap((round) => round.rebuttals.map((item, index) => (
+                <p key={`${round.role}-${index}`} className="rounded-lg border border-slate-800 bg-slate-950/50 p-3 text-xs text-slate-300">
+                  <span className="font-semibold capitalize text-white">{round.role}</span> → <span className="capitalize">{item.target}</span>: {item.point}
+                </p>
+              )))}
+            </div>
+          )}
+          {(analysis.flags.length > 0 || analysis.quarantined.length > 0) && (
+            <div className="rounded-lg border border-amber-500/30 bg-amber-950/20 p-3">
+              <h4 className="text-xs font-semibold text-amber-200">Evidence guardrail results</h4>
+              {analysis.flags.map((flag, index) => <p key={`${flag.docId}-${index}`} className="mt-1 text-xs text-amber-100">{flag.kind.replaceAll("_", " ")} · {flag.detail}</p>)}
+              {analysis.quarantined.map((item) => <p key={item.docId} className="mt-1 text-xs text-slate-300">{item.docId} quarantined: {item.reasons.join(", ")}</p>)}
+            </div>
+          )}
+        </section>
+      )}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <div className="space-y-3 lg:col-span-2">
@@ -148,7 +232,7 @@ export const CompanyResearchPanel: React.FC<CompanyResearchPanelProps> = ({
                       <strong>Guardrail Notice:</strong>{" "}
                       {claim.flaggedManipulation
                         ? "Flagged as uncorroborated / potential manipulation. Excluded from Judge synthesis."
-                        : "Zero verified passages found in the pre-T corpus. Excluded from Judge synthesis."}
+                        : "The analysis did not verify a supporting source passage. This claim is excluded from the forecast."}
                     </div>
                   )}
 
@@ -196,7 +280,7 @@ export const CompanyResearchPanel: React.FC<CompanyResearchPanelProps> = ({
         <div className="space-y-3">
           <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
             <FileText className="h-4 w-4 text-emerald-400" />
-            Indexed Pre-T Corpus ({feedItems.length})
+            Live Evidence Feed ({feedItems.length})
           </h3>
           <div className="space-y-2.5">
             {feedItems.map((doc) => (
@@ -209,18 +293,21 @@ export const CompanyResearchPanel: React.FC<CompanyResearchPanelProps> = ({
                     docId: doc.docId,
                     passageId: doc.passageId,
                     excerpt: doc.content,
-                    asOfCutoffT: true,
                     companyLabel: activeCompany.companyLabel,
                     statement: "Direct corpus document inspection",
-                    verified: !doc.flagged,
-                    flaggedManipulation: doc.flagged,
+                    verified: doc.verification === "verified",
+                    flaggedManipulation: doc.verification === "rejected",
                     sourceTitle: doc.title,
+                    sourceUrl: doc.sourceUrl,
+                    sourceDate: doc.publishedAt,
                   })
                 }
                 className={`w-full rounded-xl border p-3.5 text-left transition ${
-                  doc.flagged
+                  doc.verification === "rejected"
                     ? "border-rose-500/40 bg-rose-950/20 hover:border-rose-400"
-                    : "border-slate-800 bg-slate-900/70 hover:border-sky-500/40"
+                    : doc.verification === "unverified"
+                      ? "border-amber-500/30 bg-amber-950/10 hover:border-amber-400"
+                      : "border-slate-800 bg-slate-900/70 hover:border-sky-500/40"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 text-[11px]">
@@ -239,7 +326,7 @@ export const CompanyResearchPanel: React.FC<CompanyResearchPanelProps> = ({
                 </p>
                 <div className="mt-2 flex items-center justify-between text-[11px]">
                   <span className="uppercase text-slate-500">
-                    {doc.sourceType.replace("_", " ")}
+                    {doc.sourceType.replaceAll("_", " ")} · {doc.verification ?? "unverified"}
                   </span>
                   <span className="font-medium text-sky-400">
                     Inspect passage →
