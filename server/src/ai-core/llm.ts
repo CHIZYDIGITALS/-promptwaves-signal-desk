@@ -1,5 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
-import { z } from 'zod';
+import type { z } from 'zod';
 
 export const usage = { calls: 0, inputTokens: 0, outputTokens: 0, byProvider: {} as Record<string, number> };
 
@@ -47,9 +47,9 @@ const cohereProvider: Provider = {
       }),
     });
     if (!r.ok) throw new HttpError(r.status, `cohere ${r.status}: ${(await r.text()).slice(0, 200)}`);
-    const j: any = await r.json();
+    const j = await r.json() as { message?: { content?: Array<{ type: string; text: string }> }; usage?: { tokens?: { input_tokens?: number; output_tokens?: number } } };
     return {
-      text: j.message?.content?.find((c: any) => c.type === 'text')?.text ?? j.message?.content?.[0]?.text ?? '',
+      text: j.message?.content?.find((c) => c.type === 'text')?.text ?? j.message?.content?.[0]?.text ?? '',
       inTok: j.usage?.tokens?.input_tokens ?? 0,
       outTok: j.usage?.tokens?.output_tokens ?? 0,
     };
@@ -76,7 +76,10 @@ async function slot<T>(fn: () => Promise<T>): Promise<T> {
   try { return await fn(); } finally { running--; waiters.shift()?.(); }
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const isRateLimit = (e: any) => e?.status === 429 || /429|RESOURCE_EXHAUSTED|rate limit|quota/i.test(String(e?.message));
+const isRateLimit = (e: unknown) => {
+  const err = e as { status?: number; message?: string } | null;
+  return err?.status === 429 || /429|RESOURCE_EXHAUSTED|rate limit|quota/i.test(String(err?.message));
+};
 
 async function completeWithFallback(o: CallOpts): Promise<Completion & { provider: string }> {
   const providers = activeProviders();

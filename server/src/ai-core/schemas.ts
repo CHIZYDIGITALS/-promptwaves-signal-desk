@@ -1,61 +1,61 @@
 import { z } from 'zod';
 
 /** Trust tier of a source. Lower tiers never reach the agents uncorroborated. */
-export const Tier = z.enum(['filing', 'news', 'social', 'unknown']);
-export type Tier = z.infer<typeof Tier>;
+export const TierSchema = z.enum(['filing', 'news', 'social', 'unknown']);
+export type Tier = z.infer<typeof TierSchema>;
 
 /** One item in the research feed. This is the shared contract with the backend. */
-export const EvidenceDoc = z.object({
+export const EvidenceDocSchema = z.object({
   id: z.string(),
   source: z.string(), // e.g. "BSE filing", "Economic Times", "X/@user"
   url: z.string().optional(),
   title: z.string().optional(),
   text: z.string(),
-  tier: Tier.default('unknown'),
+  tier: TierSchema.default('unknown'),
   publishedAt: z.string().optional(),
 });
-export type EvidenceDoc = z.infer<typeof EvidenceDoc>;
+export type EvidenceDoc = z.infer<typeof EvidenceDocSchema>;
 
-export const Citation = z.object({
+export const CitationSchema = z.object({
   docId: z.string(),
   quote: z.string().describe('Exact verbatim span copied from the document'),
 });
-export type Citation = z.infer<typeof Citation>;
+export type Citation = z.infer<typeof CitationSchema>;
 
-export const Claim = z.object({ text: z.string(), citation: Citation });
-export type Claim = z.infer<typeof Claim>;
+export const ClaimSchema = z.object({ text: z.string(), citation: CitationSchema });
+export type Claim = z.infer<typeof ClaimSchema>;
 
-export const Role = z.enum(['bull', 'bear', 'risk']);
-export type Role = z.infer<typeof Role>;
+export const RoleSchema = z.enum(['bull', 'bear', 'risk']);
+export type Role = z.infer<typeof RoleSchema>;
 
-export const AgentView = z.object({
-  role: Role,
+export const AgentViewSchema = z.object({
+  role: RoleSchema,
   stance: z.enum(['bullish', 'bearish', 'neutral']),
-  claims: z.array(Claim),
+  claims: z.array(ClaimSchema),
   keyRisks: z.array(z.string()),
   confidence: z.number().min(0).max(1),
 });
-export type AgentView = z.infer<typeof AgentView>;
+export type AgentView = z.infer<typeof AgentViewSchema>;
 
-export const Rebuttal = z.object({
-  role: Role,
-  rebuttals: z.array(z.object({ target: Role, point: z.string(), citation: Citation.optional() })),
+export const RebuttalSchema = z.object({
+  role: RoleSchema,
+  rebuttals: z.array(z.object({ target: RoleSchema, point: z.string(), citation: CitationSchema.optional() })),
   revisedConfidence: z.number().min(0).max(1),
 });
-export type Rebuttal = z.infer<typeof Rebuttal>;
+export type Rebuttal = z.infer<typeof RebuttalSchema>;
 
-export const JudgeOutput = z.object({
+export const JudgeOutputSchema = z.object({
   thesis: z.string(),
   direction: z.enum(['outperform', 'underperform', 'neutral']),
   probability: z.number().min(0).max(1).describe('P(event) for the stated event'),
   intervalLow: z.number().min(0).max(1),
   intervalHigh: z.number().min(0).max(1),
-  drivers: z.array(Claim),
+  drivers: z.array(ClaimSchema),
   invalidators: z.array(z.string()),
   positionSizeHint: z.enum(['none', 'small', 'medium']),
   plainSummary: z.string().describe('2-4 sentences for a first-time investor, no jargon'),
 });
-export type JudgeOutput = z.infer<typeof JudgeOutput>;
+export type JudgeOutput = z.infer<typeof JudgeOutputSchema>;
 
 export interface Forecast {
   ticker: string;

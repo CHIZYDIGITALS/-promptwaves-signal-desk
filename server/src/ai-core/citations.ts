@@ -1,4 +1,4 @@
-import { Claim, EvidenceDoc } from './schemas';
+import type { Claim, EvidenceDoc } from './schemas';
 
 const squash = (s: string) =>
   s.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim();

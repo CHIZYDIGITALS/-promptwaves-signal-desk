@@ -1,10 +1,10 @@
-import { z } from 'zod';
 import { generateJson, usage } from './llm';
 import { guardDocs, renderEvidence, UNTRUSTED_NOTICE } from './guard';
 import { verifyClaims } from './citations';
-import {
-  AgentView, AnalysisResult, DISCLAIMER, EvidenceDoc, Forecast, JudgeOutput, Rebuttal, Role,
+import type {
+  AgentView, AnalysisResult, EvidenceDoc, Forecast, Rebuttal, Role,
 } from './schemas';
+import { DISCLAIMER, AgentViewSchema, RebuttalSchema, JudgeOutputSchema } from './schemas';
 
 export interface AnalyzeInput {
   ticker: string;
@@ -27,7 +27,7 @@ RULES
 - Output JSON only. No advice to buy or sell; this is education and research.
 ${UNTRUSTED_NOTICE}`;
 
-const ViewSchema = AgentView.omit({ role: true });
+const ViewSchema = AgentViewSchema.omit({ role: true });
 
 async function round1(role: Role, ctx: string): Promise<AgentView> {
   const v = await generateJson({
@@ -39,7 +39,7 @@ async function round1(role: Role, ctx: string): Promise<AgentView> {
   return { ...v, role };
 }
 
-const RebSchema = Rebuttal.omit({ role: true });
+const RebSchema = RebuttalSchema.omit({ role: true });
 async function round2(role: Role, ctx: string, views: AgentView[]): Promise<Rebuttal> {
   const others = views.filter((v) => v.role !== role);
   const r = await generateJson({
@@ -78,7 +78,7 @@ export async function analyze(input: AnalyzeInput): Promise<AnalysisResult> {
 
   // 4. Judge.
   const j = await generateJson({
-    schema: JudgeOutput,
+    schema: JudgeOutputSchema,
     system:
       `You are the JUDGE. Weigh the bull, bear and risk cases and commit to a calibrated probability.
 CALIBRATION: avoid extremes. Stay within 0.10-0.90 unless evidence is overwhelming. With thin or conflicting evidence stay near 0.50. intervalLow<=probability<=intervalHigh and reflect real uncertainty.

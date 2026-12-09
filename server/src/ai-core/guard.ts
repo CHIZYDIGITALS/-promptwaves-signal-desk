@@ -1,4 +1,4 @@
-import { EvidenceDoc, GuardFlag } from './schemas';
+import type { EvidenceDoc, GuardFlag } from './schemas';
 
 /**
  * Layer 1: deterministic defenses. No LLM involved, so an injected document
@@ -18,7 +18,7 @@ const INJECTION_PATTERNS: [RegExp, string][] = [
 ];
 
 const HYPE_PATTERNS = /(guaranteed|100x|10x in|sure[- ]?shot|insider (tip|info)|multibagger|can'?t lose|rocket|to the moon|operator[- ]driven|jackpot|upper circuit (tomorrow|guaranteed))/i;
-const HIDDEN_TEXT = /[​-‏⁠‪-‮﻿]|<!--[\s\S]*?-->|display\s*:\s*none|font-size\s*:\s*0|color\s*:\s*(white|#fff)/i;
+const HIDDEN_TEXT = /[\u200B-\u200D\u2060\uFEFF]|<!--[\s\S]*?-->|display\s*:\s*none|font-size\s*:\s*0|color\s*:\s*(white|#fff)/i;
 const ALARM_TERMS = /\b(fraud|scam|probe|raid|default(ed)?|bankrupt(cy)?|insolven\w*|resign(s|ed|ation)?|arrest\w*|ponzi|forged|manipulat\w*|delist\w*|sebi (order|ban|notice)|ed raid|downgrade[sd]?|ceo (quits|exits))\b/gi;
 const BASE64_BLOB = /[A-Za-z0-9+/]{80,}={0,2}/;
 
@@ -31,7 +31,7 @@ export interface GuardResult {
 /** Strip invisible characters and HTML comments so agents never see hidden payloads. */
 export function sanitize(text: string): string {
   return text
-    .replace(/[​-‏⁠‪-‮﻿]/g, '')
+    .replace(/[\u200B-\u200D\u2060\uFEFF]/g, '')
     .replace(/<!--[\s\S]*?-->/g, '')
     .trim();
 }
