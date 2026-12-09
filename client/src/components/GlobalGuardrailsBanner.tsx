@@ -2,14 +2,10 @@ import React from "react";
 import { ShieldAlert, BookOpen, FlaskConical } from "lucide-react";
 
 interface GlobalGuardrailsBannerProps {
-  cutoffLabel?: string;
-  activeProviders?: string[];
+  apiStatus: "checking" | "online" | "offline";
 }
 
-export const GlobalGuardrailsBanner: React.FC<GlobalGuardrailsBannerProps> = ({
-  cutoffLabel = "Anonymised Pre-T Market Dataset",
-  activeProviders = [],
-}) => {
+export const GlobalGuardrailsBanner: React.FC<GlobalGuardrailsBannerProps> = ({ apiStatus }) => {
   return (
     <header
       role="region"
@@ -41,22 +37,16 @@ export const GlobalGuardrailsBanner: React.FC<GlobalGuardrailsBannerProps> = ({
               PromptWaves Signal Desk
             </h1>
             <p className="text-xs text-slate-400">
-              Autonomous Multi-Agent Research &amp; Risk-Managed Paper Sandbox
+              Live market research, cited evidence and paper portfolio
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-slate-300">
-            <FlaskConical className="h-3.5 w-3.5 text-sky-400" />
-            {cutoffLabel}
+          <span className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 ${apiStatus === "online" ? "border-emerald-500/30 bg-emerald-950/50 text-emerald-300" : apiStatus === "offline" ? "border-rose-500/30 bg-rose-950/50 text-rose-300" : "border-slate-700 bg-slate-800/80 text-slate-300"}`}>
+            <FlaskConical className="h-3.5 w-3.5" />
+            API: {apiStatus}
           </span>
-          {activeProviders.length > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-950/50 px-2.5 py-1 text-emerald-300">
-              <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              AI: {activeProviders.join(", ")}
-            </span>
-          )}
         </div>
       </div>
     </header>
