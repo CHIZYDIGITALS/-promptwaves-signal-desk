@@ -11,6 +11,6 @@ export interface Forecast { ticker: string; event: string; horizonDays: number; 
 export interface GuardFlag { docId: string; kind: 'prompt_injection' | 'hidden_text' | 'hype_language' | 'low_trust_unverified' | 'duplicate_blast'; detail: string }
 export interface AnalysisResult { forecast: Forecast; views: AgentView[]; rebuttals: Rebuttal[]; admittedDocIds: string[]; quarantined: Array<{ docId: string; reasons: string[] }>; droppedClaims: Array<{ text: string; reason: string }>; flags: GuardFlag[]; usage: { calls: number; inputTokens: number; outputTokens: number } }
 
-export interface AnalysisRequest { ticker: string; horizonDays: number; evidence: EvidenceDoc[]; referencePrice?: number }
+export interface AnalysisRequest { ticker: string; horizonDays: number; benchmarkSymbol: string; evidence: EvidenceDoc[]; referencePrice?: number }
 export type ResearchRunStatus = 'queued' | 'running' | 'completed' | 'failed';
 export interface ResearchRun { runId: string; status: ResearchRunStatus; ticker: string; horizonDays: number; evidence: EvidenceDoc[]; createdAt: string; updatedAt: string; analysis?: AnalysisResult; error?: string }

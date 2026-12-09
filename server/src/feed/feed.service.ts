@@ -7,17 +7,36 @@ import { CreateFeedItemSchema } from './feed.schemas';
 export class FeedService {
   private readonly items = new Map<string, FeedItem>();
 
+  /** Public feed submissions are always untrusted; clients cannot assign their own tier. */
   create(input: unknown): FeedItem {
+    const request = this.parseRequest(input);
+    return this.store(request, 'unknown', 'unverified');
+  }
+
+  /**
+   * Internal ingestion hook for a source adapter that has fetched and verified the
+   * document from its origin. Never call this for client-supplied text or metadata.
+   */
+  ingestVerifiedSource(input: unknown, tier: 'filing' | 'news'): FeedItem {
+    if (tier !== 'filing' && tier !== 'news') throw new BadRequestException('Only filing or news sources can be ingested as verified.');
+    const request = this.parseRequest(input);
+    return this.store(request, tier, 'verified');
+  }
+
+  private parseRequest(input: unknown): CreateFeedItemRequest {
     const parsed = CreateFeedItemSchema.safeParse(input);
     if (!parsed.success) throw new BadRequestException(parsed.error.issues.map((issue) => issue.message));
-    const request: CreateFeedItemRequest = parsed.data;
+    return parsed.data;
+  }
+
+  private store(request: CreateFeedItemRequest, tier: FeedItem['tier'], verification: FeedItem['verification']): FeedItem {
     const item: FeedItem = {
       ...request,
       id: randomUUID(),
       symbol: request.symbol.toUpperCase().replace(/\.NS$/, ''),
-      tier: 'unknown',
+      tier,
       submittedAt: new Date().toISOString(),
-      verification: 'unverified',
+      verification,
     };
     this.items.set(item.id, item);
     return item;
