@@ -101,6 +101,7 @@ export class GeminiResearchAnalyzer implements ResearchAnalyzer {
       horizonDays: input.horizonDays,
       docs: input.evidence,
       market: input.referencePrice !== undefined ? { price: input.referencePrice } : undefined,
+      benchmark: input.benchmarkSymbol,
     });
     return hardenAnalysisResult(result, input.evidence);
   }
