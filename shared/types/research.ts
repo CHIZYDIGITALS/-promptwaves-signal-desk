@@ -23,93 +23,20 @@ export interface MarketHistory {
   sourceUrl: string;
 }
 
-export type ResearchRunStatus = 'queued' | 'running' | 'completed' | 'failed';
-export type AgentRole = 'bull' | 'bear' | 'risk' | 'judge';
-export type EvidenceKind = 'filing' | 'market_data' | 'news' | 'sentiment' | 'feed_item';
 export type EvidenceVerification = 'verified' | 'unverified' | 'rejected';
-export type ClaimKind = 'fact' | 'interpretation' | 'forecast';
-export type ForecastDirection = 'beat_index' | 'match_index' | 'trail_index';
-export type FeedItemKind = 'news' | 'market_shock' | 'community';
-
-export interface EvidenceCitation {
-  id: string;
-  kind: EvidenceKind;
-  title: string;
-  sourceName: string;
-  url?: string;
-  publishedAt?: string;
-  retrievedAt: string;
-  passage: string;
-  verification: EvidenceVerification;
-  credibility: number;
-}
-
-export interface ResearchClaim {
-  id: string;
-  text: string;
-  kind: ClaimKind;
-  evidenceIds: string[];
-}
-
-export interface AgentArgument {
-  text: string;
-  claimIds: string[];
-  evidenceIds: string[];
-}
-
-export interface AgentPosition {
-  role: 'bull' | 'bear' | 'risk';
-  stance: 'bullish' | 'bearish' | 'cautious';
-  confidence: number;
-  summary: string;
-  arguments: AgentArgument[];
-  keyRisks: string[];
-  assumptions: string[];
-}
-
-export interface DebateRound {
-  round: number;
-  positions: AgentPosition[];
-  judgeNote?: string;
-}
-
-export interface ResearchForecast {
-  direction: ForecastDirection;
-  probability: number;
-  horizonDays: number;
-  benchmarkSymbol: string;
-  rationale: string;
-  invalidationSignals: string[];
-}
-
-export interface ManipulationAssessment {
-  status: 'clear' | 'flagged' | 'blocked';
-  score: number;
-  flags: Array<{
-    kind: 'rumour' | 'coordinated_hype' | 'unverified_source' | 'prompt_injection' | 'other';
-    explanation: string;
-    feedItemIds: string[];
-  }>;
-}
 
 export interface ResearchReport {
   runId: string;
   status: ResearchRunStatus;
-  symbol: string;
-  companyName: string;
+  ticker: string;
   benchmarkSymbol: string;
   horizonDays: number;
   createdAt: string;
   updatedAt: string;
   progress?: { stage: string; percent: number };
-  plainLanguageSummary?: string;
-  quote?: MarketQuote;
-  claims?: ResearchClaim[];
-  evidence?: EvidenceCitation[];
-  debate?: DebateRound[];
-  judgeThesis?: { summary: string; confidence: number; reasoning: string[] };
-  forecast?: ResearchForecast;
-  manipulation?: ManipulationAssessment;
+  marketQuote?: MarketQuote;
+  evidence: EvidenceDoc[];
+  analysis?: AnalysisResult;
   error?: string;
   disclaimer: string;
 }
@@ -121,32 +48,52 @@ export interface CreateResearchRunRequest {
   feedItemIds?: string[];
 }
 
+export interface StressTestRequest {
+  scenario: string;
+  shockPercent: number;
+}
+
+export interface StressTestResult {
+  scenario: string;
+  portfolioValueBefore: number;
+  portfolioValueAfter: number;
+  loss: number;
+  lossPercent: number;
+  positionImpacts: Array<{ symbol: string; valueBefore: number; valueAfter: number }>;
+}
+
 export interface CreateResearchRunResponse {
   runId: string;
   status: ResearchRunStatus;
   statusUrl: string;
 }
 
+export interface ResearchRunResponse extends ResearchRun {
+  benchmarkSymbol: string;
+  marketQuote?: MarketQuote;
+  disclaimer: string;
+}
+
 export interface FeedItem {
   id: string;
   symbol: string;
-  kind: FeedItemKind;
-  title: string;
-  content: string;
-  sourceName: string;
-  sourceUrl?: string;
+  source: string;
+  url?: string;
+  title?: string;
+  text: string;
+  tier: 'filing' | 'news' | 'social' | 'unknown';
+  publishedAt?: string;
   submittedAt: string;
-  verification: EvidenceVerification;
-  manipulation?: ManipulationAssessment;
+  verification: 'unverified' | 'verified' | 'rejected';
 }
 
 export interface CreateFeedItemRequest {
   symbol: string;
-  kind: FeedItemKind;
-  title: string;
-  content: string;
-  sourceName: string;
-  sourceUrl?: string;
+  source: string;
+  url?: string;
+  title?: string;
+  text: string;
+  publishedAt?: string;
 }
 
 export interface PortfolioPosition {
@@ -204,3 +151,5 @@ export interface ApiError {
   message: string | string[];
   requestId?: string;
 }
+import type { AnalysisResult, EvidenceDoc, ResearchRun, ResearchRunStatus } from './ai';
+export type { AgentRole, AnalysisResult, Citation, Claim, EvidenceDoc, Forecast, ForecastDirection, GuardFlag, ResearchRunStatus, Rebuttal, Tier } from './ai';

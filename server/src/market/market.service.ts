@@ -69,7 +69,7 @@ export class MarketService {
     return parsed.data;
   }
 
-  private normaliseSymbol(input: string): string {
+  normaliseSymbol(input: string): string {
     const cleaned = input.trim().toUpperCase();
     if (!/^[A-Z0-9&.-]{1,25}$/.test(cleaned)) throw new BadRequestException('Invalid NSE stock symbol.');
     return cleaned.endsWith('.NS') ? cleaned : `${cleaned}.NS`;

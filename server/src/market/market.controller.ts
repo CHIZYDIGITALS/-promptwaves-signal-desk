@@ -1,9 +1,9 @@
-import { Controller, Get, Param, ParseIntPipe, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query, Inject } from '@nestjs/common';
 import { MarketService } from './market.service';
 
 @Controller('market')
 export class MarketController {
-  constructor(private readonly market: MarketService) {}
+  constructor(@Inject(MarketService) private readonly market: MarketService) {}
 
   @Get(':symbol/quote')
   quote(

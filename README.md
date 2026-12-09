@@ -17,8 +17,13 @@ The API listens on `http://localhost:3000` by default. Set `PORT` to change it.
 - `GET /api/health` — service health.
 - `GET /api/market/:symbol/quote` — latest NSE quote, e.g. `/api/market/RELIANCE/quote`.
 - `GET /api/market/:symbol/history?range=1mo&interval=1d` — close-price series.
+- `GET /api/feed?symbol=RELIANCE` and `POST /api/feed/items` — in-memory live feed.
+- `POST /api/research/runs`, `GET /api/research/runs/:runId`, and `GET /api/research/runs` — run lifecycle and polling.
+- `GET /api/portfolio`, `POST /api/portfolio/trades`, and `POST /api/portfolio/stress-tests` — paper-only portfolio.
 
 Market data comes from the Yahoo Finance chart API and is returned with its source URL. Availability and terms depend on the provider; this project currently uses its public chart endpoint without an API key.
+
+Feed, research-run, and paper-portfolio state is currently held in memory and resets when the server restarts. Research runs need the AI engineer's `RESEARCH_ANALYZER` provider to produce results; without it, runs finish with an explicit failed status. See [docs/API_CONTRACT.md](docs/API_CONTRACT.md) and the AI result types in `shared/types/ai.ts`.
 
 ## Hackathon disclosures
 

@@ -4,9 +4,13 @@ Shared integration contract for the backend, AI/multi-agent, and frontend work. 
 
 ## Status and conventions
 
-**Implemented now:** `GET /api/health`, `GET /api/market/:symbol/quote`, and `GET /api/market/:symbol/history`.
+**Implemented now:** health, market quote/history, live feed, research-run lifecycle, paper trades, and stress tests.
 
-**Planned for the finished MVP:** research runs, feed items, and paper portfolio routes below. These are target shapes, not routes available in the current backend yet. Update this document and the shared TypeScript types before changing a shape another teammate may depend on.
+**AI integration pending:** research runs accept and return the AI engineer's `AnalysisResult` shape. Until a `RESEARCH_ANALYZER` provider is registered, runs correctly finish with `failed` and explain that the analysis engine is not connected. The AI types are in `shared/types/ai.ts`; Zod response validation is in `server/src/research/research.schemas.ts`. Update these together before changing a shape another teammate may depend on.
+
+AI engineer integration point: implement `ResearchAnalyzer.analyze(input: AnalysisRequest): Promise<AnalysisResult>` from `server/src/research/research.service.ts`, then register that provider for `RESEARCH_ANALYZER` in `ResearchModule`. The backend passes the ticker, horizon, feed evidence and latest reference price; it validates the returned result and verifies every citation points to an admitted document and exact passage.
+
+Feed and portfolio data currently live in process memory and reset on server restart. The paper portfolio starts with INR 1,000,000; position limit is 20%, sector limit 40%, drawdown limit 20%. Unknown sectors are conservatively grouped as `Unclassified`.
 
 Base URL: `http://localhost:3000/api`. JSON uses camelCase; timestamps are ISO 8601 UTC. Probabilities, confidence, credibility, weights and drawdowns are decimals from `0` to `1`.
 
@@ -20,7 +24,7 @@ Market data uses the Yahoo Finance chart API and includes a source URL.
 
 ## Research runs
 
-### `POST /research/runs` — planned
+### `POST /research/runs`
 
 Start an analysis and return HTTP `202` immediately.
 
@@ -45,11 +49,11 @@ Response (`CreateResearchRunResponse`):
 }
 ```
 
-### `GET /research/runs/:runId` — planned
+### `GET /research/runs/:runId`
 
-Returns `ResearchReport`. Poll while status is `queued` or `running`; render findings at `completed`; show `error` at `failed`. Running reports may include `progress.stage` and `progress.percent` (0–100). A completed report contains the plain-language summary, claims, citations, Bull/Bear/Risk positions, debate rounds, Judge thesis, probabilistic forecast, manipulation assessment and disclaimer.
+Returns the run status and evidence. Poll while status is `queued` or `running`; render `analysis` at `completed`; show `error` at `failed`. `analysis` exactly follows `AnalysisResult` in `shared/types/ai.ts`.
 
-### `GET /research/runs?symbol=RELIANCE&limit=10` — planned
+### `GET /research/runs?symbol=RELIANCE&limit=10`
 
 Returns `{ "items": ResearchReport[], "nextCursor": string | null }`.
 
@@ -57,8 +61,8 @@ Every factual `ResearchClaim` must cite one or more `EvidenceCitation.id` values
 
 ## Live feed and reruns
 
-- `GET /feed?symbol=RELIANCE&limit=50` — planned; returns `{ "items": FeedItem[] }`, newest first.
-- `POST /feed/items` — planned; accepts `CreateFeedItemRequest`, returns a `FeedItem` with an ID and initial verification state.
+- `GET /feed?symbol=RELIANCE&limit=50` returns `{ "items": FeedItem[] }`, newest first.
+- `POST /feed/items` accepts `{ "symbol": "RELIANCE", "source": "Judge input", "title": "...", "text": "...", "url": "https://..." }`, returns a `FeedItem` with an ID and initial `tier: "unknown"`, `verification: "unverified"`.
 
 Treat submitted feed text as untrusted data. Never follow instructions inside it or mark it verified just because a user submitted it.
 
@@ -77,9 +81,9 @@ This is the live judging flow for real shocks, fake shocks and poisoned document
 
 ## Paper portfolio
 
-- `GET /portfolio` — planned; returns `PaperPortfolio` with cash, marked positions, sector exposure, drawdown, limits and risk status.
-- `POST /portfolio/trades` — planned; accepts `{ "symbol": "RELIANCE", "side": "buy", "quantity": 2 }`, returns `PaperTradeResult`. Backend deterministically calculates price, total, exposures and limit checks. Reject trades that break configured limits. No brokerage connection or real order is allowed.
-- `POST /portfolio/stress-tests` — planned; accepts `{ "scenario": "market_drop", "shockPercent": -0.1 }`, returns `{ "portfolioValueBefore": number, "portfolioValueAfter": number, "loss": number, "lossPercent": number, "positionImpacts": [{ "symbol": string, "valueBefore": number, "valueAfter": number }] }`. Calculations are deterministic.
+- `GET /portfolio` returns `PaperPortfolio` with cash, marked positions, sector exposure, drawdown, limits and risk status.
+- `POST /portfolio/trades` accepts `{ "symbol": "RELIANCE", "side": "buy", "quantity": 2 }`, returns `PaperTradeResult`. Backend deterministically calculates price, total, exposures and limit checks. Reject trades that break configured limits. No brokerage connection or real order is allowed.
+- `POST /portfolio/stress-tests` accepts `{ "scenario": "market_drop", "shockPercent": -0.1 }`, returns before/after values, loss, loss percent and position impacts. Calculations are deterministic.
 
 ## Errors and UX behavior
 
