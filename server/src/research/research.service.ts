@@ -102,7 +102,6 @@ export class ResearchService {
         benchmarkSymbol: run.benchmarkSymbol,
         evidence: run.evidence,
         referencePrice,
-        benchmarkSymbol: run.benchmarkSymbol,
       });
       const parsed = AnalysisResultSchema.safeParse(result);
       if (!parsed.success) throw new Error(`AI result failed validation: ${parsed.error.issues[0]?.message ?? 'invalid result'}`);
