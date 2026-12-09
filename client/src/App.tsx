@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { GlobalGuardrailsBanner } from "./components/GlobalGuardrailsBanner";
 import { CompanyResearchPanel } from "./components/CompanyResearchPanel";
+import { MultiAgentDebatePanel } from "./components/MultiAgentDebatePanel";
 import {
   SourceCitationDrawer,
   type DrawerCitationContext,
@@ -9,9 +10,11 @@ import { deskApi } from "./api/deskApi";
 import {
   ANONYMISED_COMPANIES,
   MOCK_CLAIMS_BY_TICKER,
+  MOCK_DEBATE_BY_TICKER,
   MOCK_FEED_BY_TICKER,
+  MOCK_JUDGE_BY_TICKER,
 } from "./data/mockResearchDesk";
-import type { FeedItem } from "../../shared/types/research";
+import type { FeedItem, ResearchDeskReport } from "../../shared/types/research";
 
 export function App() {
   const [providers, setProviders] = useState<string[]>([]);
@@ -21,6 +24,7 @@ export function App() {
   const [feedItems, setFeedItems] = useState<FeedItem[]>(
     MOCK_FEED_BY_TICKER[ANONYMISED_COMPANIES[0].ticker] || []
   );
+  const [liveReport, setLiveReport] = useState<ResearchDeskReport | null>(null);
   const [activeCitation, setActiveCitation] =
     useState<DrawerCitationContext | null>(null);
 
@@ -33,32 +37,47 @@ export function App() {
 
   useEffect(() => {
     let cancelled = false;
-    const fallbackFeed = MOCK_FEED_BY_TICKER[selectedTicker] || [];
-    setFeedItems(fallbackFeed);
+    setFeedItems(MOCK_FEED_BY_TICKER[selectedTicker] || []);
+    setLiveReport(null);
 
     deskApi
       .getFeed(selectedTicker)
       .then((items) => {
-        if (!cancelled && items.length > 0) {
-          setFeedItems(items);
-        }
+        if (!cancelled && items.length > 0) setFeedItems(items);
       })
-      .catch(() => {
-        // Keep anonymised fallback feed when backend API is offline
-      });
+      .catch(() => {});
+
+    deskApi
+      .getLatestAnalysis(selectedTicker)
+      .then((report) => {
+        if (!cancelled && report) setLiveReport(report);
+      })
+      .catch(() => {});
 
     return () => {
       cancelled = true;
     };
   }, [selectedTicker]);
 
-  const activeClaims = MOCK_CLAIMS_BY_TICKER[selectedTicker] || [];
+  const currentCompany =
+    ANONYMISED_COMPANIES.find((c) => c.ticker === selectedTicker) ||
+    ANONYMISED_COMPANIES[0];
+
+  const activeClaims =
+    liveReport?.researchedClaims || MOCK_CLAIMS_BY_TICKER[selectedTicker] || [];
+  const activeDebate =
+    liveReport?.debateArguments || MOCK_DEBATE_BY_TICKER[selectedTicker] || [];
+  const activeJudge =
+    liveReport?.judgeDecision || MOCK_JUDGE_BY_TICKER[selectedTicker];
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100">
-      <GlobalGuardrailsBanner activeProviders={providers} />
+      <GlobalGuardrailsBanner
+        cutoffLabel={liveReport?.cutoffLabel}
+        activeProviders={providers}
+      />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 space-y-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 space-y-8">
         <CompanyResearchPanel
           companies={ANONYMISED_COMPANIES}
           selectedTicker={selectedTicker}
@@ -67,6 +86,15 @@ export function App() {
           feedItems={feedItems}
           onOpenCitation={setActiveCitation}
         />
+
+        {activeJudge && (
+          <MultiAgentDebatePanel
+            companyLabel={currentCompany.companyLabel}
+            debateArguments={activeDebate}
+            judgeDecision={activeJudge}
+            onOpenCitation={setActiveCitation}
+          />
+        )}
       </main>
 
       <SourceCitationDrawer
