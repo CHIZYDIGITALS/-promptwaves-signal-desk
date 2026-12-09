@@ -5,6 +5,7 @@ import type { CreateResearchRunRequest, MarketQuote } from '../../../shared/type
 import { FeedService } from '../feed/feed.service';
 import { MarketService } from '../market/market.service';
 import { AnalysisResultSchema, CreateResearchRunSchema } from './research.schemas';
+import { verifyCitations } from './citations';
 
 export const RESEARCH_ANALYZER = 'RESEARCH_ANALYZER';
 export interface ResearchAnalyzer {
@@ -17,11 +18,46 @@ export interface StoredRun extends ResearchRun {
   disclaimer: string;
 }
 
+interface RunEntry extends StoredRun {
+  expiresAt: number;
+}
+
 const DISCLAIMER = 'Educational research only, not investment advice. Markets involve risk, including loss of capital. Probabilities are estimates, not guarantees. Paper trading only.';
+
+const RUN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+const MAX_RUNS = 1000;
+
+// Evidence limits to prevent token blow-up in LLM calls
+export const MAX_EVIDENCE_ITEMS = 20;
+export const MAX_EVIDENCE_TOTAL_CHARS = 50_000;
+
+export function limitEvidence(evidence: EvidenceDoc[]): EvidenceDoc[] {
+  // Sort by tier priority (filing > news > social > unknown) then by recency
+  const tierPriority: Record<EvidenceDoc['tier'], number> = { filing: 0, news: 1, social: 2, unknown: 3 };
+  const sorted = [...evidence].sort((a, b) => {
+    const tierDiff = tierPriority[a.tier] - tierPriority[b.tier];
+    if (tierDiff !== 0) return tierDiff;
+    // More recent first (publishedAt or submittedAt)
+    const dateA = a.publishedAt ? new Date(a.publishedAt).getTime() : 0;
+    const dateB = b.publishedAt ? new Date(b.publishedAt).getTime() : 0;
+    return dateB - dateA;
+  });
+
+  let totalChars = 0;
+  const limited: EvidenceDoc[] = [];
+  for (const doc of sorted) {
+    if (limited.length >= MAX_EVIDENCE_ITEMS) break;
+    const docChars = doc.text.length + (doc.title?.length ?? 0);
+    if (totalChars + docChars > MAX_EVIDENCE_TOTAL_CHARS) break;
+    limited.push(doc);
+    totalChars += docChars;
+  }
+  return limited;
+}
 
 @Injectable()
 export class ResearchService {
-  private readonly runs = new Map<string, StoredRun>();
+  private readonly runs = new Map<string, RunEntry>();
 
   constructor(
     @Inject(FeedService) private readonly feed: FeedService,
@@ -29,7 +65,7 @@ export class ResearchService {
     @Optional() @Inject(RESEARCH_ANALYZER) private readonly analyzer?: ResearchAnalyzer,
   ) {}
 
-  async start(input: unknown): Promise<{ runId: string; status: ResearchRun['status']; statusUrl: string }> {
+  start(input: unknown): { runId: string; status: ResearchRun['status']; statusUrl: string } {
     const parsed = CreateResearchRunSchema.safeParse(input);
     if (!parsed.success) throw new BadRequestException(parsed.error.issues.map((issue) => issue.message));
     const request: CreateResearchRunRequest = parsed.data;
@@ -41,10 +77,12 @@ export class ResearchService {
     if (attached.some((item) => item.symbol !== ticker)) {
       throw new BadRequestException('Feed items must belong to the requested stock symbol.');
     }
-    const evidence: EvidenceDoc[] = attached.map(({ id, source, url, title, text, tier, publishedAt }) => ({ id, source, url, title, text, tier, publishedAt }));
+    const evidence: EvidenceDoc[] = limitEvidence(
+      attached.map(({ id, source, url, title, text, tier, publishedAt }) => ({ id, source, url, title, text, tier, publishedAt }))
+    );
     const now = new Date().toISOString();
     const runId = randomUUID();
-    const run: StoredRun = {
+    const run: RunEntry = {
       runId,
       status: 'queued',
       ticker,
@@ -54,29 +92,40 @@ export class ResearchService {
       updatedAt: now,
       benchmarkSymbol: request.benchmarkSymbol ?? '^NSEI',
       disclaimer: DISCLAIMER,
+      expiresAt: Date.now() + RUN_TTL_MS,
     };
     this.runs.set(runId, run);
+    this.pruneRuns();
     void this.process(run, request);
     return { runId, status: run.status, statusUrl: `/api/research/runs/${runId}` };
   }
 
   get(runId: string): StoredRun {
-    const run = this.runs.get(runId);
-    if (!run) throw new NotFoundException('Research run not found.');
+    this.pruneRuns();
+    const entry = this.runs.get(runId);
+    if (!entry) throw new NotFoundException('Research run not found.');
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { expiresAt, ...run } = entry;
     return run;
   }
 
   list(symbol?: string, limit = 10): { items: StoredRun[]; nextCursor: null } {
     if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new BadRequestException('limit must be an integer from 1 to 50.');
+    this.pruneRuns();
     const normalized = symbol?.toUpperCase().replace(/\.NS$/, '');
     const items = [...this.runs.values()]
-      .filter((run) => !normalized || run.ticker === normalized)
+      .filter((entry) => !normalized || entry.ticker === normalized)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .slice(0, limit);
+      .slice(0, limit)
+      .map((entry) => {
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const { expiresAt, ...run } = entry;
+        return run;
+      });
     return { items, nextCursor: null };
   }
 
-  private async process(run: StoredRun, request: CreateResearchRunRequest): Promise<void> {
+  private async process(run: RunEntry, _request: CreateResearchRunRequest): Promise<void> {
     // Yield so the API can return the 202 response before background work changes status.
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     if (!this.analyzer) {
@@ -108,38 +157,35 @@ export class ResearchService {
       if (!parsed.success) throw new Error(`AI result failed validation: ${parsed.error.issues[0]?.message ?? 'invalid result'}`);
       if (parsed.data.forecast.ticker.toUpperCase() !== run.ticker) throw new Error('AI result ticker did not match the requested symbol.');
       if (parsed.data.forecast.horizonDays !== run.horizonDays) throw new Error('AI result horizon did not match the request.');
-      this.verifyCitations(parsed.data, run.evidence);
+      verifyCitations(parsed.data, run.evidence);
       this.update(run, { status: 'completed', analysis: parsed.data });
     } catch (error) {
       this.update(run, { status: 'failed', error: error instanceof Error ? error.message : 'Research analysis failed.' });
     }
   }
 
-  private update(run: StoredRun, values: Partial<StoredRun>): void {
+  private update(run: RunEntry, values: Partial<StoredRun>): void {
     Object.assign(run, values, { updatedAt: new Date().toISOString() });
+    // Extend TTL on update
+    run.expiresAt = Date.now() + RUN_TTL_MS;
     this.runs.set(run.runId, run);
+    this.pruneRuns();
   }
 
-  private verifyCitations(result: AnalysisResult, evidence: EvidenceDoc[]): void {
-    const admitted = new Set(result.admittedDocIds);
-    const docs = new Map(evidence.map((doc) => [doc.id, doc]));
-    const quarantined = new Set(result.quarantined.map((item) => item.docId));
-    for (const id of [...admitted, ...quarantined, ...result.flags.map((flag) => flag.docId)]) {
-      if (!docs.has(id)) throw new Error(`Analysis refers to unknown evidence ${id}.`);
+  private pruneRuns(): void {
+    const now = Date.now();
+    // Remove expired entries
+    for (const [key, entry] of this.runs.entries()) {
+      if (entry.expiresAt <= now) {
+        this.runs.delete(key);
+      }
     }
-    if ([...admitted].some((id) => quarantined.has(id))) throw new Error('Evidence cannot be both admitted and quarantined.');
-    const claims = [
-      ...result.views.flatMap((view) => view.claims),
-      ...result.forecast.drivers,
-    ];
-    const citations = [
-      ...claims.map((claim) => claim.citation),
-      ...result.rebuttals.flatMap((round) => round.rebuttals.flatMap((rebuttal) => rebuttal.citation ? [rebuttal.citation] : [])),
-    ];
-    for (const citation of citations) {
-      const doc = docs.get(citation.docId);
-      if (!doc || !admitted.has(doc.id) || !doc.text.includes(citation.quote)) {
-        throw new Error(`Citation verification failed for evidence ${citation.docId}.`);
+    // Hard cap to prevent unbounded growth
+    if (this.runs.size > MAX_RUNS) {
+      const entries = [...this.runs.entries()].sort((a, b) => a[1].expiresAt - b[1].expiresAt);
+      const toDelete = entries.slice(0, entries.length - MAX_RUNS);
+      for (const [key] of toDelete) {
+        this.runs.delete(key);
       }
     }
   }

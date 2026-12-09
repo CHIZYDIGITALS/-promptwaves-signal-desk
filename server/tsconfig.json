@@ -19,5 +19,6 @@
     "noFallthroughCasesInSwitch": true,
     "rootDir": ".."
   },
-  "include": ["src/**/*.ts", "../shared/types/**/*.ts"]
+  "include": ["src/**/*.ts", "../shared/types/**/*.ts"],
+  "exclude": ["src/**/*.test.ts", "src/**/*.spec.ts", "dist", "node_modules"]
 }

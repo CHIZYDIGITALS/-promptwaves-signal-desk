@@ -172,7 +172,7 @@ export class PortfolioService {
   }
 }
 
-function sectorFor(symbol: string): string {
+export function sectorFor(symbol: string): string {
   if (['HDFCBANK', 'ICICIBANK', 'SBIN', 'KOTAKBANK', 'AXISBANK'].includes(symbol)) return 'Financials';
   if (['TCS', 'INFY', 'WIPRO', 'HCLTECH', 'TECHM'].includes(symbol)) return 'Information Technology';
   if (['RELIANCE', 'ONGC', 'BPCL', 'IOC'].includes(symbol)) return 'Energy';
