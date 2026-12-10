@@ -8,15 +8,7 @@ import {
   Quote,
   Lock,
 } from "lucide-react";
-import type { SourceCitation } from "../../../shared/types/research";
-
-export interface DrawerCitationContext extends SourceCitation {
-  companyLabel: string;
-  statement: string;
-  verified: boolean;
-  flaggedManipulation?: boolean;
-  sourceTitle?: string;
-}
+import type { DrawerCitationContext } from "../types/research-view";
 
 interface SourceCitationDrawerProps {
   citation: DrawerCitationContext | null;
@@ -45,13 +37,13 @@ export const SourceCitationDrawer: React.FC<SourceCitationDrawerProps> = ({
           <div>
             <div className="flex items-center gap-2 text-xs font-medium text-sky-400">
               <Lock className="h-3.5 w-3.5" />
-              <span>ANONYMISED CORPUS EVIDENCE • {citation.companyLabel}</span>
+              <span>SOURCE EVIDENCE • {citation.companyLabel}</span>
             </div>
             <h2
               id="citation-drawer-title"
               className="mt-1 text-base font-semibold text-white"
             >
-              Document &amp; Passage Verification
+              Source passage
             </h2>
           </div>
           <button
@@ -70,10 +62,10 @@ export const SourceCitationDrawer: React.FC<SourceCitationDrawerProps> = ({
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
               <div>
                 <p className="font-semibold text-emerald-300">
-                  Verified Pre-T Dataset Citation
+                  Passage admitted for this analysis
                 </p>
                 <p className="mt-0.5 text-emerald-200/80">
-                  Grounded strictly in the anonymised pre-event document store with zero post-T leakage.
+                  The quoted text matches evidence admitted by the analysis. Check the source details below.
                 </p>
               </div>
             </div>
@@ -87,7 +79,7 @@ export const SourceCitationDrawer: React.FC<SourceCitationDrawerProps> = ({
                     : "Unverified Evidence"}
                 </p>
                 <p className="mt-0.5 text-rose-200/90">
-                  This passage failed multi-source verification and is quarantined from Judge thesis weighting.
+                  This feed item is unverified or rejected. Do not treat it as an established fact.
                 </p>
               </div>
             </div>
@@ -101,9 +93,9 @@ export const SourceCitationDrawer: React.FC<SourceCitationDrawerProps> = ({
               </span>
               <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
                 <Clock className="h-3.5 w-3.5 text-slate-500" />
-                Cutoff T Validated:{" "}
+                Published:{" "}
                 <strong className="text-slate-200">
-                  {citation.asOfCutoffT ? "Yes (Pre-T)" : "Out of Window"}
+                  {citation.sourceDate ? new Date(citation.sourceDate).toLocaleString() : "Date not provided"}
                 </strong>
               </span>
             </div>
@@ -112,7 +104,10 @@ export const SourceCitationDrawer: React.FC<SourceCitationDrawerProps> = ({
               <div>
                 <p className="text-slate-500">Citation / Source</p>
                 <p className="mt-0.5 font-medium text-slate-200">
-                  {citation.sourceTitle || citation.citationId}
+                  {citation.sourceTitle || citation.docId}
+                  {citation.sourceUrl && (
+                    <a href={citation.sourceUrl} target="_blank" rel="noreferrer" className="ml-2 text-sky-300 underline">Open source</a>
+                  )}
                 </p>
               </div>
               <div>
@@ -151,7 +146,7 @@ export const SourceCitationDrawer: React.FC<SourceCitationDrawerProps> = ({
         </div>
 
         <div className="border-t border-slate-800 bg-slate-950/60 px-6 py-3 text-xs text-slate-400 flex items-center justify-between">
-          <span>Strict Anonymisation Active • No External Tickers</span>
+          <span>Evidence display • Paper trading only</span>
           <button
             type="button"
             onClick={onClose}
