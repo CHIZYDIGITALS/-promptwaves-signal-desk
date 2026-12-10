@@ -8,8 +8,8 @@ type Provider = { name: string; call: (o: CallOpts) => Promise<Completion> };
 interface CallOpts { system: string; user: string; temperature: number; tier: 'fast' | 'judge' }
 
 // ---- Models (override with env) ----
-const GEMINI_FAST = process.env.GEMINI_MODEL_FAST ?? 'gemini-2.5-flash';
-const GEMINI_JUDGE = process.env.GEMINI_MODEL_JUDGE ?? 'gemini-2.5-flash';
+const GEMINI_FAST = process.env.GEMINI_MODEL_FAST ?? 'gemini-3.8-flash';
+const GEMINI_JUDGE = process.env.GEMINI_MODEL_JUDGE ?? 'gemini-3.8-flash';
 const COHERE_FAST = process.env.COHERE_MODEL_FAST ?? 'command-r7b-12-2024';
 const COHERE_JUDGE = process.env.COHERE_MODEL_JUDGE ?? 'command-a-03-2025';
 
