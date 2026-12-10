@@ -23,7 +23,7 @@ The API listens on `http://localhost:3000` by default. Set `PORT` to change it.
 
 Market data comes from the Yahoo Finance chart API and is returned with its source URL. Availability and terms depend on the provider; this project currently uses its public chart endpoint without an API key.
 
-Feed, research-run, and paper-portfolio state is currently held in memory and resets when the server restarts. Research runs are powered by the registered `GeminiResearchAnalyzer` (`RESEARCH_ANALYZER` provider, delegating to the pipeline in `server/src/ai-core/`); set `GEMINI_API_KEY` and/or `COHERE_API_KEY` in `server/.env` (see `server/.env.example`) or runs finish with an explicit failed status. See [docs/API_CONTRACT.md](docs/API_CONTRACT.md) and the AI result types in `shared/types/ai.ts`.
+Feed, research-run, and paper-portfolio state is currently held in memory and resets when the server restarts. Research runs are powered by the registered `GeminiResearchAnalyzer` (`RESEARCH_ANALYZER` provider, delegating to the pipeline in `server/src/ai-core/`); set `GEMINI_API_KEY` and/or `COHERE_API_KEY` in `server/.env` (see `server/.env.example`) or runs finish with an explicit failed status. Start with `gemini-3.8-flash` or `gemini-4-hydrogen` for your main test logic, and switch to `gemini-3.5-flash-lite` when running tight retry/test loops so you conserve quota. You can also inspect Usage and Logs in AI Studio as you test. See [docs/API_CONTRACT.md](docs/API_CONTRACT.md) and the AI result types in `shared/types/ai.ts`.
 
 ## Hackathon disclosures
 
