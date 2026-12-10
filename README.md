@@ -42,7 +42,7 @@ State (feed, research runs, paper portfolio) is held in memory and resets on ser
 ```bash
 cd server
 npm install
-cp .env.example .env   # then fill in keys
+cp .env.example .env   # then add GEMINI_API_KEY
 npm run dev
 ```
 
@@ -56,9 +56,15 @@ npm install
 npm run dev
 ```
 
+### Deployment
+
+The backend is configured for Render with the root-level `render.yaml` Blueprint. In Render, create a Blueprint from this repository and select `feature/backend-setup` (or the final deployment branch). Render builds and starts the API from `server/`, with `/api/health` as its health check. The Blueprint requests `GEMINI_API_KEY` privately during initial service creation; for an existing Render service, add it in the service's Environment settings. Never commit the key.
+
+The frontend is configured for Vercel as a static site. After the Render service is deployed, copy its public URL and set `VITE_API_URL` in the Vercel project environment to the full API base, for example `https://your-render-service.onrender.com/api`. Redeploy the frontend after setting it. `vercel.json` intentionally serves only the frontend; API calls go to Render.
+
 ### Environment
 
-See `server/.env.example`. At least one LLM key (`GEMINI_API_KEY` and/or `COHERE_API_KEY`) is required, otherwise research runs fail with "No LLM provider configured". Start with `gemini-3.8-flash` or `gemini-4-hydrogen` for main test logic and switch to `gemini-3.5-flash-lite` for tight retry/test loops to conserve quota. Inspect Usage and Logs in AI Studio while testing.
+See `server/.env.example`. At least one LLM key (`GEMINI_API_KEY` and/or `COHERE_API_KEY`) is required, otherwise research runs fail with "No LLM provider configured". For local development, `npm run dev` loads `server/.env` when present. On Render, set the provider key in the service's environment settings.
 
 ## Commands
 
